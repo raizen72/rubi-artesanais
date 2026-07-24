@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema Rubi Artesanais</title>
+<style>
+  :root{
+    --rubi:#9b1c31; --rubi2:#c23a52; --rubi-dark:#6e0f22;
+    --creme:#fdf5e6; --creme2:#fbeed6; --marrom:#4a3526;
+    --ouro:#c8a24a; --verde:#2e8b57; --cinza:#8a7f6d;
+    --linha:#e7dcc4;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:'Segoe UI',system-ui,Arial,sans-serif; background:var(--creme); color:var(--marrom); font-size:15px;}
+  a{color:var(--rubi);}
+
+  /* ===== Header ===== */
+  header{
+    background:linear-gradient(120deg,var(--rubi) 0%,var(--rubi-dark) 100%); color:#fff;
+    padding:14px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  }
+  .gema{ width:22px; height:22px; background:linear-gradient(135deg,#e8556c,#9b1c31 60%,#6e0f22);
+    transform:rotate(45deg); border-radius:3px; box-shadow:inset 2px 2px 3px rgba(255,255,255,.6); flex:none;}
+  header h1{ font-size:20px; letter-spacing:1px; font-weight:800; }
+  header .sub{ font-size:12px; opacity:.85; letter-spacing:3px; }
+  header .backup{ margin-left:auto; display:flex; gap:8px; }
+  header button.mini{ background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.35);
+    padding:6px 10px; border-radius:7px; cursor:pointer; font-size:12px; }
+  header button.mini:hover{ background:rgba(255,255,255,.28); }
+
+  /* ===== Tabs ===== */
+  nav{ display:flex; gap:4px; background:var(--creme2); padding:6px 12px; border-bottom:2px solid var(--linha); flex-wrap:wrap; position:sticky; top:0; z-index:5;}
+  nav button{ background:none; border:none; padding:10px 16px; cursor:pointer; font-size:14px; font-weight:600;
+    color:var(--cinza); border-radius:8px 8px 0 0; }
+  nav button.on{ color:var(--rubi); background:var(--creme); box-shadow:0 -2px 0 var(--rubi) inset; }
+  nav button:hover{ color:var(--rubi); }
+
+  main{ max-width:960px; margin:0 auto; padding:22px 18px 60px; }
+  section.tab{ display:none; }
+  section.tab.on{ display:block; animation:fade .2s; }
+  @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1;} }
+
+  h2{ color:var(--rubi); font-size:19px; margin-bottom:4px; display:flex; align-items:center; gap:8px;}
+  .hint{ font-size:13px; color:var(--cinza); margin-bottom:16px; }
+  .aviso{ background:#fff7e6; border:1px solid var(--ouro); color:#7a5a10; padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:16px;}
+
+  /* ===== Cards ===== */
+  .cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
+  .card{ background:#fff; border:1px solid var(--linha); border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.04);}
+  .card .emoji{ font-size:26px; }
+  .card h3{ font-size:16px; color:var(--marrom); margin:4px 0 10px;}
+  .card .linha{ display:flex; justify-content:space-between; font-size:13px; padding:3px 0; border-top:1px dotted var(--linha);}
+  .card .linha b{ color:var(--rubi); }
+  .big{ font-size:22px; font-weight:800; }
+  .verde{ color:var(--verde)!important; }
+  .vermelho{ color:#c0392b!important; }
+
+  /* ===== Forms & tables ===== */
+  label{ font-size:13px; font-weight:600; color:var(--marrom); display:block; margin:10px 0 4px;}
+  input,select{ font-family:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--linha); border-radius:8px; background:#fff; width:100%;}
+  input:focus,select:focus{ outline:2px solid var(--rubi2); border-color:var(--rubi2);}
+  .row{ display:flex; gap:10px; flex-wrap:wrap; }
+  .row>div{ flex:1; min-width:120px; }
+  button.btn{ background:var(--rubi); color:#fff; border:none; padding:10px 18px; border-radius:9px; cursor:pointer; font-size:14px; font-weight:700; margin-top:12px;}
+  button.btn:hover{ background:var(--rubi-dark); }
+  button.btn.sec{ background:#fff; color:var(--rubi); border:1.5px solid var(--rubi); }
+  button.btn.small{ padding:6px 12px; font-size:13px; margin-top:0; }
+  button.link{ background:none; border:none; color:var(--rubi); cursor:pointer; font-size:13px; text-decoration:underline; padding:2px;}
+  button.del{ background:none; border:none; color:#c0392b; cursor:pointer; font-size:16px; }
+
+  table{ width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; margin-top:6px;}
+  th,td{ padding:9px 11px; text-align:left; font-size:13.5px; border-bottom:1px solid var(--linha);}
+  th{ background:var(--creme2); color:var(--marrom); font-size:12px; text-transform:uppercase; letter-spacing:.5px;}
+  td input,td select{ padding:6px 8px; }
+  tr:last-child td{ border-bottom:none; }
+  .tar{ text-align:right; }
+  .painel-box{ background:#fff; border:1px solid var(--linha); border-radius:12px; padding:18px; margin-top:14px;}
+
+  .resultado{ background:#fff; border:2px solid var(--rubi); border-radius:12px; padding:18px; margin-top:18px; display:none;}
+  .resultado.on{ display:block; }
+  .resultado .tot{ display:flex; gap:18px; flex-wrap:wrap; margin-bottom:14px; }
+  .resultado .tot .box{ flex:1; min-width:130px; background:var(--creme2); border-radius:10px; padding:12px; text-align:center;}
+  .resultado .tot .box span{ display:block; font-size:12px; color:var(--cinza);}
+  .resultado .tot .box .v{ font-size:20px; font-weight:800; color:var(--rubi); }
+
+  .editor{ background:#fff; border:2px dashed var(--rubi2); border-radius:12px; padding:18px; margin-top:16px; display:none;}
+  .editor.on{ display:block; }
+  .muted{ color:var(--cinza); font-size:13px; }
+  footer{ text-align:center; color:var(--cinza); font-size:12px; padding:20px; }
+  @media(max-width:520px){ header h1{font-size:17px;} nav button{padding:9px 11px; font-size:13px;} }
+</style>
+</head>
+<body>
+<header>
+  <div class="gema"></div>
+  <div>
+    <h1>RUBI ARTESANAIS</h1>
+    <div class="sub">SISTEMA DE GESTÃO</div>
+  </div>
+  <div class="backup">
+    <button class="mini" onclick="exportar()">⬇ Backup</button>
+    <button class="mini" onclick="document.getElementById('imp').click()">⬆ Restaurar</button>
+    <input type="file" id="imp" accept="application/json" style="display:none" onchange="importar(this)">
+  </div>
+</header>
+
+<nav id="nav">
+  <button class="on" onclick="showTab('painel',this)">📊 Painel</button>
+  <button onclick="showTab('calc',this)">🧮 Calculadora</button>
+  <button onclick="showTab('produtos',this)">🍪 Produtos</button>
+  <button onclick="showTab('ingredientes',this)">🥣 Ingredientes</button>
+  <button onclick="showTab('estoque',this)">📦 Estoque</button>
+</nav>
+
+<main>
+  <!-- PAINEL -->
+  <section class="tab on" id="painel">
+    <h2>📊 Painel</h2>
+    <div class="hint">Visão rápida de cada produto: quanto custa, por quanto vende, quanto lucra e o que tem em estoque.</div>
+    <div class="aviso">⚠ Os preços dos ingredientes são <b>estimativas</b>. Vá na aba <b>Ingredientes</b> e ajuste com o que você paga de verdade — todos os cálculos se atualizam sozinhos.</div>
+    <div class="cards" id="painelCards"></div>
+  </section>
+
+  <!-- CALCULADORA -->
+  <section class="tab" id="calc">
+    <h2>🧮 Calculadora de Produção</h2>
+    <div class="hint">Diga quantos pacotes quer fazer — o sistema calcula quantas fornadas, quanto de cada ingrediente comprar, o custo e o lucro.</div>
+    <div class="painel-box">
+      <div class="row">
+        <div>
+          <label>Produto</label>
+          <select id="calcProd"></select>
+        </div>
+        <div>
+          <label>Quantos pacotes você quer fazer?</label>
+          <input type="number" id="calcQtd" min="1" value="30">
+        </div>
+      </div>
+      <button class="btn" onclick="calcular()">Calcular produção</button>
+    </div>
+    <div class="resultado" id="calcResult"></div>
+  </section>
+
+  <!-- PRODUTOS -->
+  <section class="tab" id="produtos">
+    <h2>🍪 Produtos & Receitas</h2>
+    <div class="hint">Cada produto tem sua receita (ingredientes por fornada), o rendimento, os custos extras e o preço de venda.</div>
+    <button class="btn" onclick="novoProduto()">＋ Novo produto</button>
+    <div class="cards" id="produtosCards" style="margin-top:16px"></div>
+    <div class="editor" id="prodEditor"></div>
+  </section>
+
+  <!-- INGREDIENTES -->
+  <section class="tab" id="ingredientes">
+    <h2>🥣 Ingredientes</h2>
+    <div class="hint">A base do custo. Coloque o preço que você paga na compra (por kg, por litro ou por unidade).</div>
+    <table id="ingrTable"></table>
+    <button class="btn sec" onclick="addIngrediente()">＋ Adicionar ingrediente</button>
+  </section>
+
+  <!-- ESTOQUE -->
+  <section class="tab" id="estoque">
+    <h2>📦 Estoque</h2>
+    <div class="hint">Registre o que produziu e o que vendeu — o saldo de cada produto se atualiza.</div>
+    <div class="painel-box">
+      <div class="row">
+        <div><label>Produto</label><select id="estProd"></select></div>
+        <div><label>Quantos pacotes?</label><input type="number" id="estQtd" min="1" value="10"></div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" onclick="movEstoque('producao')">＋ Produzi (entra)</button>
+        <button class="btn sec" onclick="movEstoque('venda')">− Vendi (sai)</button>
+      </div>
+    </div>
+    <h3 style="margin:20px 0 6px; color:var(--marrom)">Saldo atual</h3>
+    <div class="cards" id="estoqueCards"></div>
+    <h3 style="margin:22px 0 6px; color:var(--marrom)">Últimas movimentações</h3>
+    <table id="movTable"></table>
+  </section>
+</main>
+
+<footer>Rubi Artesanais · sistema local — seus dados ficam salvos neste navegador. Faça <b>Backup</b> de vez em quando. 💎</footer>
+
+<script>
+/* ================= DADOS ================= */
+const KEY='rubi_sistema_v1';
+let db=carregar();
+
+function carregar(){
+  const raw=localStorage.getItem(KEY);
+  if(raw){ try{ return JSON.parse(raw); }catch(e){} }
+  return seed();
+}
+function salvar(){ localStorage.setItem(KEY, JSON.stringify(db)); }
+
+function seed(){
+  // Preços = estimativas 2026 (editáveis). Receita real do biscoito (medidas caseiras convertidas p/ gramas).
+  const ing=[
+    {id:'far', nome:'Farinha de trigo', unidade:'g', preco:5},   // R$/kg
+    {id:'acu', nome:'Açúcar',           unidade:'g', preco:4},
+    {id:'mar', nome:'Margarina',        unidade:'g', preco:14},
+    {id:'lei', nome:'Leite em pó',      unidade:'g', preco:40},
+    {id:'coc', nome:'Coco ralado',      unidade:'g', preco:30},
+    {id:'goi', nome:'Goiabada',         unidade:'g', preco:15},
+  ];
+  const prod=[
+    {id:'bcoco', nome:'Biscoito Coco', emoji:'🍪', rendimento:2.8, custoExtra:0.45, precoVenda:5.50,
+      itens:[{ing:'far',qtd:120},{ing:'lei',qtd:54},{ing:'mar',qtd:50},{ing:'acu',qtd:36},{ing:'coc',qtd:18}]},
+    {id:'bgoia', nome:'Biscoito Goiabada', emoji:'🍪', rendimento:2.8, custoExtra:0.45, precoVenda:5.50,
+      itens:[{ing:'far',qtd:120},{ing:'lei',qtd:54},{ing:'mar',qtd:50},{ing:'acu',qtd:36},{ing:'goi',qtd:40}]},
+  ];
+  return { ingredientes:ing, produtos:prod, estoque:{}, movs:[] };
+}
+
+/* ================= HELPERS ================= */
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function ingr(id){ return db.ingredientes.find(i=>i.id===id); }
+function prod(id){ return db.produtos.find(p=>p.id===id); }
+function brl(v){ return 'R$ '+(Number(v)||0).toFixed(2).replace('.',','); }
+function pct(v){ return (Number(v)||0).toFixed(0)+'%'; }
+function labelPreco(u){ return u==='un'?'R$/un':(u==='ml'?'R$/L':'R$/kg'); }
+function custoBase(i){ return i.unidade==='un'? i.preco : i.preco/1000; } // custo de 1 unidade base (g/ml/un)
+function fmtQtd(q,u){
+  if(u==='un') return Math.round(q)+' un';
+  if(q>=1000) return (q/1000).toFixed(2).replace('.',',')+(u==='ml'?' L':' kg');
+  return Math.round(q)+' '+u;
+}
+function custoFornada(p){ return p.itens.reduce((s,it)=>{ const i=ingr(it.ing); return s+(i? it.qtd*custoBase(i):0); },0); }
+function custoIngrUnid(p){ return custoFornada(p)/(p.rendimento||1); }
+function custoTotalUnid(p){ return custoIngrUnid(p)+(p.custoExtra||0); }
+function margemUnid(p){ return (p.precoVenda||0)-custoTotalUnid(p); }
+function margemPct(p){ const pv=p.precoVenda||0; return pv? (margemUnid(p)/pv*100):0; }
+
+/* ================= NAVEGAÇÃO ================= */
+function showTab(id,btn){
+  document.querySelectorAll('section.tab').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  renderAll();
+}
+
+/* ================= PAINEL ================= */
+function renderPainel(){
+  const el=document.getElementById('painelCards');
+  if(!db.produtos.length){ el.innerHTML='<p class="muted">Nenhum produto ainda. Vá em <b>Produtos</b> e cadastre.</p>'; return; }
+  el.innerHTML=db.produtos.map(p=>{
+    const cu=custoTotalUnid(p), m=margemUnid(p), saldo=db.estoque[p.id]||0;
+    const cls=m>=0?'verde':'vermelho';
+    return `<div class="card">
+      <div class="emoji">${p.emoji||'🍪'}</div>
+      <h3>${p.nome}</h3>
+      <div class="linha"><span>Custo / pacote</span><b>${brl(cu)}</b></div>
+      <div class="linha"><span>Preço de venda</span><b>${brl(p.precoVenda)}</b></div>
+      <div class="linha"><span>Lucro / pacote</span><b class="${cls}">${brl(m)}</b></div>
+      <div class="linha"><span>Margem</span><b class="${cls}">${pct(margemPct(p))}</b></div>
+      <div class="linha"><span>Estoque</span><b>${saldo} pacotes</b></div>
+    </div>`;
+  }).join('');
+}
+
+/* ================= CALCULADORA ================= */
+function fillSelect(sel){ sel.innerHTML=db.produtos.map(p=>`<option value="${p.id}">${p.emoji||''} ${p.nome}</option>`).join(''); }
+function renderCalc(){ fillSelect(document.getElementById('calcProd')); }
+function calcular(){
+  const p=prod(document.getElementById('calcProd').value);
+  const pedido=Math.max(1, parseInt(document.getElementById('calcQtd').value)||1);
+  if(!p) return;
+  const fornadas=Math.ceil(pedido/p.rendimento);
+  const pacotes=Math.round(fornadas*p.rendimento);
+  const linhas=p.itens.map(it=>{
+    const i=ingr(it.ing); if(!i) return '';
+    const q=it.qtd*fornadas, c=q*custoBase(i);
+    return `<tr><td>${i.nome}</td><td>${fmtQtd(q,i.unidade)}</td><td class="tar">${brl(c)}</td></tr>`;
+  }).join('');
+  const custoIngr=custoFornada(p)*fornadas;
+  const custoExtra=(p.custoExtra||0)*pacotes;
+  const custoTotal=custoIngr+custoExtra;
+  const fat=pacotes*(p.precoVenda||0);
+  const lucro=fat-custoTotal;
+  const r=document.getElementById('calcResult');
+  r.classList.add('on');
+  r.innerHTML=`
+    <h3 style="color:var(--rubi); margin-bottom:6px;">${p.emoji||''} ${p.nome} — plano de produção</h3>
+    <p class="muted" style="margin-bottom:14px;">Pra fazer <b>${pedido}</b> pacotes você roda <b>${fornadas} fornada(s)</b>, que rendem <b>${pacotes} pacotes</b>.</p>
+    <div class="tot">
+      <div class="box"><span>Custo total</span><div class="v">${brl(custoTotal)}</div></div>
+      <div class="box"><span>Custo / pacote</span><div class="v">${brl(custoTotal/pacotes)}</div></div>
+      <div class="box"><span>Se vender tudo</span><div class="v">${brl(fat)}</div></div>
+      <div class="box"><span>Lucro</span><div class="v" style="color:${lucro>=0?'var(--verde)':'#c0392b'}">${brl(lucro)}</div></div>
+    </div>
+    <p style="font-weight:700; color:var(--marrom); margin:6px 0;">🛒 Lista de compras (ingredientes):</p>
+    <table><tr><th>Ingrediente</th><th>Quantidade</th><th class="tar">Custo</th></tr>${linhas}
+      <tr><td colspan="2" style="text-align:right; font-weight:700;">Ingredientes</td><td class="tar" style="font-weight:700;">${brl(custoIngr)}</td></tr>
+      <tr><td colspan="2" style="text-align:right;">Embalagem/gás/energia (${pacotes}×${brl(p.custoExtra)})</td><td class="tar">${brl(custoExtra)}</td></tr>
+    </table>`;
+}
+
+/* ================= PRODUTOS ================= */
+let editando=null;
+function renderProdutos(){
+  const el=document.getElementById('produtosCards');
+  el.innerHTML=db.produtos.map(p=>{
+    const cu=custoTotalUnid(p), m=margemUnid(p);
+    return `<div class="card">
+      <div class="emoji">${p.emoji||'🍪'}</div>
+      <h3>${p.nome}</h3>
+      <div class="linha"><span>Rende / fornada</span><b>${p.rendimento} pac.</b></div>
+      <div class="linha"><span>Custo / pacote</span><b>${brl(cu)}</b></div>
+      <div class="linha"><span>Preço</span><b>${brl(p.precoVenda)}</b></div>
+      <div class="linha"><span>Lucro</span><b class="${m>=0?'verde':'vermelho'}">${brl(m)}</b></div>
+      <div style="margin-top:10px; display:flex; gap:12px;">
+        <button class="link" onclick="editarProduto('${p.id}')">✏ Editar receita</button>
+        <button class="link" onclick="excluirProduto('${p.id}')">🗑 Excluir</button>
+      </div>
+    </div>`;
+  }).join('') || '<p class="muted">Nenhum produto ainda.</p>';
+}
+function novoProduto(){ editando={id:uid(), nome:'', emoji:'🍪', rendimento:2.8, custoExtra:0.45, precoVenda:0, itens:[], _novo:true}; renderEditor(); }
+function editarProduto(id){ editando=JSON.parse(JSON.stringify(prod(id))); renderEditor(); }
+function renderEditor(){
+  const e=document.getElementById('prodEditor'); e.classList.add('on');
+  const opts=db.ingredientes.map(i=>`<option value="${i.id}">${i.nome}</option>`).join('');
+  const itens=editando.itens.map((it,idx)=>`
+    <tr>
+      <td><select onchange="setItem(${idx},'ing',this.value)">${db.ingredientes.map(i=>`<option value="${i.id}" ${i.id===it.ing?'selected':''}>${i.nome}</option>`).join('')}</select></td>
+      <td style="max-width:120px"><input type="number" value="${it.qtd}" min="0" onchange="setItem(${idx},'qtd',this.value)"></td>
+      <td>${ingr(it.ing)?ingr(it.ing).unidade:''} / fornada</td>
+      <td><button class="del" onclick="removeItem(${idx})">✕</button></td>
+    </tr>`).join('');
+  e.innerHTML=`
+    <h3 style="color:var(--rubi); margin-bottom:8px;">${editando._novo?'Novo produto':'Editar: '+editando.nome}</h3>
+    <div class="row">
+      <div style="flex:0 0 70px;"><label>Emoji</label><input value="${editando.emoji||''}" onchange="editando.emoji=this.value"></div>
+      <div style="flex:3"><label>Nome do produto</label><input value="${editando.nome||''}" onchange="editando.nome=this.value" placeholder="Ex: Bolo de cenoura"></div>
+    </div>
+    <div class="row">
+      <div><label>Rende quantos pacotes/unidades por fornada?</label><input type="number" step="0.1" value="${editando.rendimento}" onchange="editando.rendimento=parseFloat(this.value)||1"></div>
+      <div><label>Custo extra por pacote (embalagem/gás/energia)</label><input type="number" step="0.01" value="${editando.custoExtra}" onchange="editando.custoExtra=parseFloat(this.value)||0"></div>
+      <div><label>Preço de venda por pacote</label><input type="number" step="0.01" value="${editando.precoVenda}" onchange="editando.precoVenda=parseFloat(this.value)||0"></div>
+    </div>
+    <p style="font-weight:700; margin:16px 0 4px;">Receita (por fornada):</p>
+    <table><tr><th>Ingrediente</th><th>Quantidade</th><th>Unid.</th><th></th></tr>${itens||'<tr><td colspan="4" class="muted">Sem ingredientes ainda.</td></tr>'}</table>
+    <button class="btn sec small" style="margin-top:10px" onclick="addItem()">＋ Adicionar ingrediente à receita</button>
+    <div style="margin-top:16px; display:flex; gap:10px;">
+      <button class="btn" onclick="salvarProduto()">💾 Salvar produto</button>
+      <button class="btn sec" onclick="cancelarProduto()">Cancelar</button>
+    </div>`;
+}
+function setItem(idx,campo,val){ editando.itens[idx][campo]= campo==='qtd'?(parseFloat(val)||0):val; renderEditor(); }
+function addItem(){ if(!db.ingredientes.length){ alert('Cadastre ingredientes primeiro.'); return;} editando.itens.push({ing:db.ingredientes[0].id, qtd:0}); renderEditor(); }
+function removeItem(idx){ editando.itens.splice(idx,1); renderEditor(); }
+function salvarProduto(){
+  if(!editando.nome.trim()){ alert('Dê um nome ao produto.'); return; }
+  const i=db.produtos.findIndex(p=>p.id===editando.id);
+  delete editando._novo;
+  if(i>=0) db.produtos[i]=editando; else db.produtos.push(editando);
+  salvar(); editando=null; document.getElementById('prodEditor').classList.remove('on'); renderAll();
+}
+function cancelarProduto(){ editando=null; document.getElementById('prodEditor').classList.remove('on'); }
+function excluirProduto(id){ if(!confirm('Excluir este produto?')) return; db.produtos=db.produtos.filter(p=>p.id!==id); delete db.estoque[id]; salvar(); renderAll(); }
+
+/* ================= INGREDIENTES ================= */
+function renderIngredientes(){
+  const t=document.getElementById('ingrTable');
+  t.innerHTML=`<tr><th>Ingrediente</th><th>Medida</th><th>Preço de compra</th><th></th></tr>`+
+    db.ingredientes.map(i=>`
+    <tr>
+      <td><input value="${i.nome}" onchange="setIngr('${i.id}','nome',this.value)"></td>
+      <td><select onchange="setIngr('${i.id}','unidade',this.value)">
+        <option value="g" ${i.unidade==='g'?'selected':''}>gramas (g)</option>
+        <option value="ml" ${i.unidade==='ml'?'selected':''}>ml</option>
+        <option value="un" ${i.unidade==='un'?'selected':''}>unidade</option>
+      </select></td>
+      <td style="white-space:nowrap"><input type="number" step="0.01" value="${i.preco}" style="width:90px; display:inline-block" onchange="setIngr('${i.id}','preco',this.value)"> <span class="muted">${labelPreco(i.unidade)}</span></td>
+      <td><button class="del" onclick="delIngr('${i.id}')">🗑</button></td>
+    </tr>`).join('');
+}
+function setIngr(id,campo,val){ const i=ingr(id); if(!i)return; i[campo]= campo==='preco'?(parseFloat(val)||0):val; salvar(); renderAll(); }
+function addIngrediente(){ db.ingredientes.push({id:uid(), nome:'Novo ingrediente', unidade:'g', preco:0}); salvar(); renderIngredientes(); }
+function delIngr(id){ if(!confirm('Excluir ingrediente?'))return; db.ingredientes=db.ingredientes.filter(i=>i.id!==id); salvar(); renderAll(); }
+
+/* ================= ESTOQUE ================= */
+function renderEstoque(){
+  fillSelect(document.getElementById('estProd'));
+  const el=document.getElementById('estoqueCards');
+  el.innerHTML=db.produtos.map(p=>{
+    const s=db.estoque[p.id]||0;
+    return `<div class="card"><div class="emoji">${p.emoji||'🍪'}</div><h3>${p.nome}</h3>
+      <div class="big" style="color:var(--rubi)">${s} <span style="font-size:14px">pacotes</span></div>
+      <div class="linha" style="border:none"><span>Valor de venda</span><b>${brl(s*(p.precoVenda||0))}</b></div></div>`;
+  }).join('') || '<p class="muted">Sem produtos.</p>';
+  const mt=document.getElementById('movTable');
+  const últimas=db.movs.slice(-12).reverse();
+  mt.innerHTML=`<tr><th>Data</th><th>Produto</th><th>Tipo</th><th class="tar">Qtd</th></tr>`+
+    (últimas.map(m=>{ const p=prod(m.prod);
+      return `<tr><td>${m.data}</td><td>${p?p.nome:'?'}</td><td>${m.tipo==='producao'?'🟢 Produção':'🔴 Venda'}</td><td class="tar">${m.tipo==='producao'?'+':'−'}${m.qtd}</td></tr>`;
+    }).join('') || '<tr><td colspan="4" class="muted">Nada registrado ainda.</td></tr>');
+}
+function movEstoque(tipo){
+  const id=document.getElementById('estProd').value;
+  const q=Math.max(1, parseInt(document.getElementById('estQtd').value)||1);
+  if(!id) return;
+  const atual=db.estoque[id]||0;
+  if(tipo==='venda' && q>atual){ if(!confirm('Você só tem '+atual+' em estoque. Registrar venda mesmo assim?')) return; }
+  db.estoque[id]= atual + (tipo==='producao'? q : -q);
+  db.movs.push({data:new Date().toLocaleDateString('pt-BR'), prod:id, tipo, qtd:q});
+  salvar(); renderEstoque(); renderPainel();
+}
+
+/* ================= BACKUP ================= */
+function exportar(){
+  const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='backup-rubi-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+}
+function importar(inp){
+  const f=inp.files[0]; if(!f)return; const r=new FileReader();
+  r.onload=()=>{ try{ db=JSON.parse(r.result); salvar(); renderAll(); alert('Backup restaurado! ✅'); }catch(e){ alert('Arquivo inválido.'); } };
+  r.readAsText(f);
+}
+
+/* ================= RENDER ALL ================= */
+function renderAll(){ renderPainel(); renderCalc(); renderProdutos(); renderIngredientes(); renderEstoque(); }
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rótulos — Rubi Artesanal (v1)</title>
+<style>
+  :root{
+    --rubi:#9b1c31;
+    --rubi-claro:#c23a52;
+    --creme:#fdf5e6;
+    --marrom:#4a3526;
+    --ouro:#c8a24a;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:'Segoe UI', Arial, sans-serif; background:#e6e6e6; color:var(--marrom);}
+
+  /* Barra de instruções — só aparece na tela, some na impressão */
+  .instrucoes{
+    background:var(--rubi); color:#fff; padding:16px 22px; font-size:14px; line-height:1.6;
+    position:sticky; top:0; z-index:10;
+  }
+  .instrucoes b{color:#ffe4bd;}
+  .instrucoes code{background:rgba(255,255,255,.22); padding:1px 6px; border-radius:4px;}
+  .instrucoes .tit{font-size:16px; display:block; margin-bottom:4px;}
+
+  .page-titulo{
+    text-align:center; font-size:13px; color:#777; margin:18px auto 4px; font-weight:600;
+  }
+
+  /* Folha A4 */
+  .page{
+    width:210mm; min-height:297mm; margin:6px auto 0; background:#fff;
+    padding:8mm;
+    display:grid; grid-template-columns:repeat(3,61mm); grid-auto-rows:87mm;
+    gap:4mm; justify-content:center; align-content:start;
+    box-shadow:0 2px 14px rgba(0,0,0,.22);
+  }
+
+  /* Rótulo */
+  .label{
+    width:61mm; height:87mm; background:var(--creme);
+    border:1.3px dashed #b6a98f; border-radius:3mm;
+    padding:4mm 3.5mm 3.5mm; display:flex; flex-direction:column; overflow:hidden;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+  }
+  .l-topo{ display:flex; align-items:center; justify-content:center; gap:2.5mm; }
+  .l-marca{ text-align:center; line-height:1; }
+  .l-marca .rubi{ font-size:19pt; font-weight:800; color:var(--rubi); letter-spacing:1px; }
+  .l-marca .art{ font-size:7.5pt; font-weight:700; color:var(--marrom); letter-spacing:4px; margin-top:1px; }
+  .l-gema{
+    width:12px; height:12px; background:linear-gradient(135deg,#e8556c 0%,#9b1c31 60%,#6e0f22 100%);
+    transform:rotate(45deg); border-radius:2px;
+    box-shadow:inset 1.5px 1.5px 2px rgba(255,255,255,.65), 0 0 3px rgba(155,28,49,.4);
+  }
+  .l-emoji{ font-size:16pt; }
+  .l-produto{ text-align:center; font-size:8.5pt; color:var(--marrom); margin-top:2mm; font-style:italic; }
+  .l-sabor{
+    text-align:center; font-size:19pt; font-weight:800; color:var(--rubi);
+    margin:1.5mm 0; text-transform:uppercase; letter-spacing:1px;
+    border-top:1.5px solid var(--ouro); border-bottom:1.5px solid var(--ouro); padding:1mm 0;
+  }
+  .l-ingred{ font-size:6.4pt; line-height:1.32; color:var(--marrom); margin-top:1.8mm; text-align:justify; }
+  .l-ingred b{ font-weight:700; }
+  .l-alerg{
+    font-size:6.6pt; font-weight:700; color:var(--rubi); text-align:center; line-height:1.4;
+    margin-top:auto; padding:1.4mm; background:rgba(155,28,49,.09); border-radius:2px;
+  }
+  .l-rodape{
+    display:flex; justify-content:space-between; align-items:center; margin-top:1.8mm;
+    color:var(--marrom); border-top:1px dotted #c9bda2; padding-top:1.4mm;
+  }
+  .l-peso{ font-size:10pt; font-weight:800; }
+  .l-val{ font-size:7.2pt; font-weight:600; }
+
+  @media print{
+    body{background:#fff;}
+    .instrucoes, .page-titulo{ display:none; }
+    .page{ margin:0; padding:0; box-shadow:none; width:auto; min-height:auto; page-break-after:always; }
+    @page{ size:A4; margin:8mm; }
+  }
+</style>
+</head>
+<body>
+  <div class="instrucoes">
+    <span class="tit">🏷️ Rótulos <b>Rubi Artesanal</b> — como imprimir</span>
+    1) Ponha a <b>folha A4 adesiva fosca</b> na impressora (de preferência <b>laser</b>, não borra).<br>
+    2) <code>Ctrl+P</code> → em "Mais definições", <b>ative "Gráficos de fundo"</b> (senão o creme/vinho não sai).<br>
+    3) Margens: <b>Padrão</b> · Escala: <b>100%</b> (NÃO use "ajustar à página", senão desalinha o tamanho).<br>
+    4) Saem <b>9 rótulos por folha</b>. Imprima cada sabor na quantidade que precisar e corte nas linhas tracejadas.<br>
+    &nbsp;&nbsp;&nbsp;→ Pra levar na informática/gráfica: em vez de imprimir, escolha <b>"Salvar como PDF"</b> e leve o arquivo.
+  </div>
+
+  <div id="root"></div>
+
+<script>
+  const MARCA_1  = "RUBI";
+  const MARCA_2  = "ARTESANAL";
+  const PRODUTO  = "biscoito caseiro";
+  const PESO     = "100 g";
+  const POR_FOLHA = 9;          // 3 colunas x 3 linhas
+  const EMOJI_PRODUTO = "🍪";   // muda por produto (biscoito=🍪, bolo=🎂, brownie=🧁)
+
+  const sabores = [
+    { nome:"COCO",
+      ingredientes:"Farinha de trigo, leite em pó, margarina, açúcar e coco ralado." },
+    { nome:"GOIABADA",
+      ingredientes:"Farinha de trigo, leite em pó, margarina, açúcar e goiabada." },
+  ];
+
+  function labelHTML(s){
+    return `
+    <div class="label">
+      <div class="l-topo">
+        <span class="l-gema"></span>
+        <div class="l-marca">
+          <div class="rubi">${MARCA_1}</div>
+          <div class="art">${MARCA_2}</div>
+        </div>
+        <span class="l-emoji">${EMOJI_PRODUTO}</span>
+      </div>
+      <div class="l-produto">${PRODUTO}</div>
+      <div class="l-sabor">${s.nome}</div>
+      <div class="l-ingred"><b>Ingredientes:</b> ${s.ingredientes}</div>
+      <div class="l-alerg">CONTÉM GLÚTEN<br>ALÉRGICOS: CONTÉM TRIGO E LEITE</div>
+      <div class="l-rodape">
+        <span class="l-peso">${PESO}</span>
+        <span class="l-val">VAL: ___/___/___</span>
+      </div>
+    </div>`;
+  }
+
+  const root = document.getElementById('root');
+  let html = "";
+  sabores.forEach(s=>{
+    let labels = "";
+    for(let i=0;i<POR_FOLHA;i++) labels += labelHTML(s);
+    html += `<div class="page-titulo">▼ Folha do sabor ${s.nome} — ${POR_FOLHA} rótulos ▼</div>
+             <div class="page">${labels}</div>`;
+  });
+  root.innerHTML = html;
+</script>
+</body>
+</html>
