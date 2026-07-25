@@ -101,6 +101,24 @@
   .baixa-row{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
   .baixa-row select{ flex:2; min-width:140px; } .baixa-row input{ flex:1; min-width:66px; max-width:100px; } .baixa-row button{ flex:none; margin-top:0; }
   .nota-input{ margin-top:8px; }
+  /* Sabores no lote + abrir lote */
+  .sabor-row{ display:flex; align-items:center; gap:8px; margin:7px 0; flex-wrap:wrap; }
+  .sabor-tag{ background:var(--rubi); color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:6px; min-width:34px; text-align:center; }
+  .sabor-nome{ flex:1; min-width:110px; font-size:14px; }
+  .sabor-row input[type=number]{ width:82px; } .sabor-row input[type=date]{ width:150px; }
+  .parte{ border-top:1px dashed var(--linha); padding:11px 0 3px; margin-top:8px; }
+  .parte:first-of-type{ border-top:none; padding-top:2px; }
+  .parte-top{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; }
+  .parte-saldo{ font-size:13px; } .parte-saldo b{ color:var(--rubi); font-size:15px; }
+  .sabor-done{ font-size:12.5px; color:var(--verde); font-weight:700; margin-top:6px; }
+  /* Validade */
+  .v-item{ background:#fff; border:1px solid var(--linha); border-left:4px solid var(--cinza); border-radius:10px; padding:11px 13px; margin-bottom:9px; }
+  .v-item.v-alerta{ border-left-color:#e0a020; background:#fffdf5; }
+  .v-item.v-venc{ border-left-color:#c0392b; background:#fdf3f2; }
+  .v-item.v-ok{ border-left-color:var(--verde); }
+  .v-merc{ font-weight:700; font-size:13px; color:var(--marrom); margin-bottom:3px; }
+  .v-corpo{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:13.5px; }
+  .v-tag{ text-align:right; font-weight:700; font-size:12.5px; white-space:nowrap; }
   footer{ text-align:center; color:var(--cinza); font-size:12px; padding:20px; }
   @media(max-width:520px){ header h1{font-size:17px;} nav button{padding:9px 11px; font-size:13px;} }
 </style>
@@ -125,6 +143,7 @@
   <button onclick="showTab('produtos',this)">🍪 Produtos</button>
   <button onclick="showTab('ingredientes',this)">🥣 Ingredientes</button>
   <button onclick="showTab('estoque',this)">📦 Estoque</button>
+  <button onclick="showTab('validade',this)">⏰ Validade</button>
 </nav>
 
 <main>
@@ -176,14 +195,11 @@
   <!-- ESTOQUE -->
   <section class="tab" id="estoque">
     <h2>📦 Estoque por Lote</h2>
-    <div class="hint">Cada produção é um <b>lote</b>. Registre quantos pacotes renderam e vá dando baixa conforme distribui (mercado, perda ou amostra). Assim você sabe pra onde foi <b>cada pacote</b>.</div>
+    <div class="hint">Cada fornada é um <b>lote numerado</b>, dividido por sabor (1A, 1B…). Informe quanto rendeu de cada sabor + a validade, e vá dando baixa por destino. Assim você sabe pra onde foi <b>cada pacote</b>.</div>
 
     <div class="painel-box">
-      <p style="font-weight:700; margin-bottom:8px; color:var(--rubi)">🥣 Registrar nova produção</p>
-      <div class="row">
-        <div><label>Produto / sabor</label><select id="loteProd"></select></div>
-        <div><label>Quantos pacotes renderam?</label><input type="number" id="loteQtd" min="1" value="25"></div>
-      </div>
+      <p style="font-weight:700; margin-bottom:8px; color:var(--rubi)">🥣 Abrir novo lote (fornada)</p>
+      <div id="abrirLoteForm"></div>
       <button class="btn" onclick="novoLote()">＋ Abrir lote</button>
     </div>
 
@@ -199,6 +215,19 @@
       <table id="mercTable"></table>
       <button class="btn sec small" style="margin-top:10px" onclick="addMercado()">＋ Adicionar mercado</button>
     </div>
+  </section>
+
+  <!-- VALIDADE -->
+  <section class="tab" id="validade">
+    <h2>⏰ Validade &amp; Trocas</h2>
+    <div class="hint">Cruza a validade de cada lote com o mercado pra onde ele foi, e avisa o que está perto de vencer — pra você ir conferir e trocar antes de estragar na prateleira.</div>
+    <div class="painel-box" style="margin-bottom:16px">
+      <label>Me avisar quando faltarem quantos dias pro vencimento?</label>
+      <div style="display:flex; gap:10px; align-items:center; max-width:200px">
+        <input type="number" id="avisoDias" min="0" value="5" onchange="setAviso(this.value)"> <span class="muted">dias</span>
+      </div>
+    </div>
+    <div id="validadeLista"></div>
   </section>
 </main>
 
@@ -218,6 +247,13 @@ function carregar(){
   if(!d.mercados) d.mercados=[{id:'m1',nome:"Mercado Duda's"},{id:'m2',nome:'Mercado 2'},{id:'m3',nome:'Mercado 3'}];
   if(!d.lotes) d.lotes=[];
   if(d.loteSeq==null) d.loteSeq=0;
+  if(d.avisoDias==null) d.avisoDias=5;
+  (d.produtos||[]).forEach((p,i)=>{ if(!p.letra) p.letra=String.fromCharCode(65+i); });
+  // migra lotes do formato antigo (1 sabor/lote) p/ o novo (partes por sabor)
+  d.lotes.forEach(l=>{
+    if(l.prodId && !l.partes){ l.partes=[{prodId:l.prodId, produzido:l.produzido||0, validade:l.validade||'', baixas:l.baixas||[]}]; delete l.prodId; delete l.produzido; delete l.baixas; }
+    if(!l.partes) l.partes=[];
+  });
   return d;
 }
 function salvar(){ localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -233,9 +269,9 @@ function seed(){
     {id:'goi', nome:'Goiabada',         unidade:'g', preco:15},
   ];
   const prod=[
-    {id:'bcoco', nome:'Biscoito Coco', emoji:'🍪', rendimento:2.8, custoExtra:0.45, precoVenda:5.50,
+    {id:'bcoco', nome:'Biscoito Coco', emoji:'🍪', letra:'A', rendimento:2.8, custoExtra:0.45, precoVenda:5.50,
       itens:[{ing:'far',qtd:120},{ing:'lei',qtd:54},{ing:'mar',qtd:50},{ing:'acu',qtd:36},{ing:'coc',qtd:18}]},
-    {id:'bgoia', nome:'Biscoito Goiabada', emoji:'🍪', rendimento:2.8, custoExtra:0.45, precoVenda:5.50,
+    {id:'bgoia', nome:'Biscoito Goiabada', emoji:'🍪', letra:'B', rendimento:2.8, custoExtra:0.45, precoVenda:5.50,
       itens:[{ing:'far',qtd:120},{ing:'lei',qtd:54},{ing:'mar',qtd:50},{ing:'acu',qtd:36},{ing:'goi',qtd:40}]},
   ];
   const mercados=[
@@ -265,10 +301,16 @@ function custoTotalUnid(p){ return custoIngrUnid(p)+(p.custoExtra||0); }
 function margemUnid(p){ return (p.precoVenda||0)-custoTotalUnid(p); }
 function margemPct(p){ const pv=p.precoVenda||0; return pv? (margemUnid(p)/pv*100):0; }
 function merc(id){ return db.mercados.find(m=>m.id===id); }
-function loteBaixado(l){ return (l.baixas||[]).reduce((s,b)=>s+b.qtd,0); }
-function loteSaldo(l){ return l.produzido - loteBaixado(l); }
-function estoqueProduto(pid){ return db.lotes.filter(l=>l.prodId===pid).reduce((s,l)=>s+loteSaldo(l),0); }
-function destinoNome(d){ if(d==='perda') return '⚠️ Perda'; if(d==='outros') return '🎁 Outros'; const m=merc(d); return m? '🏪 '+m.nome : '🏪 (removido)'; }
+function letraProd(pid){ const p=prod(pid); return p? (p.letra||'?') : '?'; }
+function parteBaixado(pt){ return (pt.baixas||[]).reduce((s,b)=>s+b.qtd,0); }
+function parteSaldo(pt){ return pt.produzido - parteBaixado(pt); }
+function loteSaldo(l){ return (l.partes||[]).reduce((s,pt)=>s+parteSaldo(pt),0); }
+function estoqueProduto(pid){ let s=0; db.lotes.forEach(l=>(l.partes||[]).forEach(pt=>{ if(pt.prodId===pid) s+=parteSaldo(pt); })); return s; }
+function destinoNome(d){ if(d==='perda') return '⚠️ Perda/Troca'; if(d==='outros') return '🎁 Outros'; const m=merc(d); return m? '🏪 '+m.nome : '🏪 (removido)'; }
+function proxLetra(){ const u=(db.produtos||[]).map(p=>p.letra); let c=65; while(u.includes(String.fromCharCode(c))) c++; return String.fromCharCode(c); }
+function hojeMeia(){ const h=new Date(); h.setHours(0,0,0,0); return h; }
+function diasAte(iso){ if(!iso) return null; const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return null; return Math.round((d-hojeMeia())/86400000); }
+function fmtData(iso){ if(!iso) return '—'; const p=(iso||'').split('-'); return p.length===3? p[2]+'/'+p[1]+'/'+p[0] : iso; }
 
 /* ================= NAVEGAÇÃO ================= */
 function showTab(id,btn){
@@ -355,7 +397,7 @@ function renderProdutos(){
     </div>`;
   }).join('') || '<p class="muted">Nenhum produto ainda.</p>';
 }
-function novoProduto(){ editando={id:uid(), nome:'', emoji:'🍪', rendimento:2.8, custoExtra:0.45, precoVenda:0, itens:[], _novo:true}; renderEditor(); }
+function novoProduto(){ editando={id:uid(), nome:'', emoji:'🍪', letra:proxLetra(), rendimento:2.8, custoExtra:0.45, precoVenda:0, itens:[], _novo:true}; renderEditor(); }
 function editarProduto(id){ editando=JSON.parse(JSON.stringify(prod(id))); renderEditor(); }
 function renderEditor(){
   const e=document.getElementById('prodEditor'); e.classList.add('on');
@@ -420,68 +462,100 @@ function addIngrediente(){ db.ingredientes.push({id:uid(), nome:'Novo ingredient
 function delIngr(id){ if(!confirm('Excluir ingrediente?'))return; db.ingredientes=db.ingredientes.filter(i=>i.id!==id); salvar(); renderAll(); }
 
 /* ================= ESTOQUE ================= */
-function renderEstoque(){
-  fillSelect(document.getElementById('loteProd'));
-  renderMercados();
-  const ativos=db.lotes.filter(l=>loteSaldo(l)>0).slice().reverse();
-  const feitos=db.lotes.filter(l=>loteSaldo(l)<=0).slice().reverse();
-  document.getElementById('lotesAtivos').innerHTML = ativos.length? ativos.map(l=>loteCard(l,false)).join('')
-    : '<p class="muted">Nenhum lote em aberto. Registre uma produção acima 👆</p>';
-  document.getElementById('lotesFeitos').innerHTML = feitos.length? feitos.map(l=>loteCard(l,true)).join('')
-    : '<p class="muted">Nenhum lote fechado ainda.</p>';
+function renderAbrirLote(){
+  const el=document.getElementById('abrirLoteForm');
+  if(!db.produtos.length){ el.innerHTML='<p class="muted">Cadastre um produto na aba 🍪 Produtos primeiro.</p>'; return; }
+  const num=(db.loteSeq||0)+1;
+  el.innerHTML=`<div class="muted" style="margin-bottom:8px">Lote #${num} — preencha os sabores dessa fornada (deixe 0 no que não fez):</div>`+
+    db.produtos.map(p=>`
+    <div class="sabor-row">
+      <span class="sabor-tag">${num}${p.letra}</span>
+      <span class="sabor-nome">${p.emoji||'🍪'} ${p.nome}</span>
+      <input type="number" id="lq-${p.id}" min="0" value="0" title="quantos pacotes">
+      <input type="date" id="lv-${p.id}" title="validade">
+    </div>`).join('')+
+    `<div class="muted" style="margin-top:8px">💡 O próximo sabor (letra <b>${proxLetra()}</b>) aparece aqui sozinho quando você cadastrar ele em 🍪 Produtos. A caixinha de data é a <b>validade</b>.</div>`;
 }
-function loteMapa(l){
-  const g={}; (l.baixas||[]).forEach(b=>{ g[b.dest]=(g[b.dest]||0)+b.qtd; });
+function novoLote(){
+  if(!db.produtos.length){ alert('Cadastre um produto primeiro (aba Produtos).'); return; }
+  const partes=[];
+  db.produtos.forEach(p=>{
+    const q=parseInt(document.getElementById('lq-'+p.id).value)||0;
+    if(q>0){ partes.push({prodId:p.id, produzido:q, validade:document.getElementById('lv-'+p.id).value||'', baixas:[]}); }
+  });
+  if(!partes.length){ alert('Coloque a quantidade de pelo menos um sabor.'); return; }
+  db.loteSeq=(db.loteSeq||0)+1;
+  db.lotes.push({id:uid(), num:db.loteSeq, data:new Date().toLocaleDateString('pt-BR'), partes});
+  salvar(); renderEstoque(); renderPainel(); renderValidade();
+}
+function parteMapa(pt){
+  const g={}; (pt.baixas||[]).forEach(b=>{ g[b.dest]=(g[b.dest]||0)+b.qtd; });
   const keys=Object.keys(g);
-  if(!keys.length) return '<span class="muted">nada distribuído ainda</span>';
+  if(!keys.length) return '<span class="muted">nada distribuído</span>';
   return keys.map(d=>`<span class="dest-chip">${destinoNome(d)}: <b>${g[d]}</b></span>`).join('');
 }
-function loteCard(l, fechado){
-  const p=prod(l.prodId);
-  const nome=p?p.nome:'(produto removido)', emoji=p?(p.emoji||'🍪'):'❓';
-  const saldo=loteSaldo(l);
-  const notas=(l.baixas||[]).filter(b=>b.nota).map(b=>`<div class="lote-nota">• ${destinoNome(b.dest)} (${b.qtd}): <i>${b.nota}</i></div>`).join('');
+function parteBloco(l, pt){
+  const p=prod(pt.prodId);
+  const nome=p?p.nome:'(removido)', emoji=p?(p.emoji||'🍪'):'❓';
+  const saldo=parteSaldo(pt), dias=diasAte(pt.validade);
+  let valTxt = pt.validade? 'val '+fmtData(pt.validade) : 'sem validade';
+  if(dias!=null){ valTxt += dias<0? ' · <b style="color:#c0392b">vencido</b>' : (dias<=db.avisoDias? ' · <b style="color:#c77f0a">faltam '+dias+'d</b>' : ' · faltam '+dias+'d'); }
+  const notas=(pt.baixas||[]).filter(b=>b.nota).map(b=>`<div class="lote-nota">• ${destinoNome(b.dest)} (${b.qtd}): <i>${b.nota}</i></div>`).join('');
+  const key=l.id+'-'+pt.prodId;
   const destOpts=db.mercados.map(m=>`<option value="${m.id}">🏪 ${m.nome}</option>`).join('')
-    +`<option value="perda">⚠️ Perda</option><option value="outros">🎁 Outros</option>`;
-  const form = fechado? '' : `
+    +`<option value="perda">⚠️ Perda/Troca</option><option value="outros">🎁 Outros</option>`;
+  const form = saldo<=0? '<div class="sabor-done">✓ distribuído</div>' : `
       <div class="baixa-row">
-        <select id="dest-${l.id}" onchange="toggleNota('${l.id}')">${destOpts}</select>
-        <input type="number" id="bq-${l.id}" min="1" max="${saldo}" value="${saldo}">
-        <button class="btn small" onclick="darBaixa('${l.id}')">Dar baixa</button>
+        <select id="dest-${key}" onchange="toggleNota('${key}')">${destOpts}</select>
+        <input type="number" id="bq-${key}" min="1" max="${saldo}" value="${saldo}">
+        <button class="btn small" onclick="darBaixa('${l.id}','${pt.prodId}')">Dar baixa</button>
       </div>
-      <input type="text" id="nota-${l.id}" class="nota-input" placeholder="anotação (motivo da perda / pra quem foi)" style="display:none">`;
-  return `<div class="lote ${fechado?'fechado':''}">
-    <div class="lote-top">
-      <span>${emoji} <b>${nome}</b> · Lote #${l.num} <span class="muted">· ${l.data}</span></span>
-      ${fechado? '<span class="lote-badge done">✓ distribuído</span>'
-               : `<span class="lote-badge"><b>${saldo}</b> de ${l.produzido} restam</span>`}
+      <input type="text" id="nota-${key}" class="nota-input" placeholder="anotação (avaria/troca no mercado / pra quem foi)" style="display:none">`;
+  return `<div class="parte">
+    <div class="parte-top">
+      <span><span class="sabor-tag">${l.num}${letraProd(pt.prodId)}</span> ${emoji} <b>${nome}</b></span>
+      <span class="parte-saldo">${saldo>0?'<b>'+saldo+'</b> de '+pt.produzido:'✓'} <span class="muted">· ${valTxt}</span></span>
     </div>
-    <div class="lote-mapa">${loteMapa(l)}</div>
+    <div class="lote-mapa">${parteMapa(pt)}</div>
     ${notas}
     ${form}
   </div>`;
 }
-function toggleNota(id){
-  const d=document.getElementById('dest-'+id).value;
-  document.getElementById('nota-'+id).style.display=(d==='perda'||d==='outros')?'block':'none';
+function loteCard(l, fechado){
+  const partes=(l.partes||[]).map(pt=>parteBloco(l,pt)).join('') || '<p class="muted">Lote sem sabores.</p>';
+  return `<div class="lote ${fechado?'fechado':''}">
+    <div class="lote-top">
+      <span>📦 <b>Lote #${l.num}</b> <span class="muted">· ${l.data}</span></span>
+      ${fechado? '<span class="lote-badge done">✓ tudo distribuído</span>' : `<span class="lote-badge"><b>${loteSaldo(l)}</b> no total</span>`}
+    </div>
+    ${partes}
+  </div>`;
 }
-function novoLote(){
-  const pid=document.getElementById('loteProd').value;
-  const q=Math.max(1, parseInt(document.getElementById('loteQtd').value)||1);
-  if(!pid){ alert('Cadastre um produto primeiro (aba Produtos).'); return; }
-  db.loteSeq=(db.loteSeq||0)+1;
-  db.lotes.push({id:uid(), num:db.loteSeq, prodId:pid, produzido:q, data:new Date().toLocaleDateString('pt-BR'), baixas:[]});
-  salvar(); renderEstoque(); renderPainel();
+function toggleNota(key){
+  const d=document.getElementById('dest-'+key).value;
+  document.getElementById('nota-'+key).style.display=(d==='perda'||d==='outros')?'block':'none';
 }
-function darBaixa(id){
-  const l=db.lotes.find(x=>x.id===id); if(!l) return;
-  const dest=document.getElementById('dest-'+id).value;
-  const q=Math.max(1, parseInt(document.getElementById('bq-'+id).value)||1);
-  const saldo=loteSaldo(l);
-  if(q>saldo){ alert('Esse lote só tem '+saldo+' pacotes restando.'); return; }
-  const nota=(document.getElementById('nota-'+id).value||'').trim();
-  (l.baixas=l.baixas||[]).push({dest, qtd:q, nota, data:new Date().toLocaleDateString('pt-BR')});
-  salvar(); renderEstoque(); renderPainel();
+function darBaixa(loteId, prodId){
+  const l=db.lotes.find(x=>x.id===loteId); if(!l) return;
+  const pt=(l.partes||[]).find(x=>x.prodId===prodId); if(!pt) return;
+  const key=loteId+'-'+prodId;
+  const dest=document.getElementById('dest-'+key).value;
+  const q=Math.max(1, parseInt(document.getElementById('bq-'+key).value)||1);
+  const saldo=parteSaldo(pt);
+  if(q>saldo){ alert('Esse sabor do lote só tem '+saldo+' pacotes restando.'); return; }
+  const nota=(document.getElementById('nota-'+key).value||'').trim();
+  (pt.baixas=pt.baixas||[]).push({dest, qtd:q, nota, data:new Date().toLocaleDateString('pt-BR')});
+  salvar(); renderEstoque(); renderPainel(); renderValidade();
+}
+function renderEstoque(){
+  renderAbrirLote();
+  renderMercados();
+  const ativos=db.lotes.filter(l=>loteSaldo(l)>0).slice().reverse();
+  const feitos=db.lotes.filter(l=>loteSaldo(l)<=0).slice().reverse();
+  document.getElementById('lotesAtivos').innerHTML = ativos.length? ativos.map(l=>loteCard(l,false)).join('')
+    : '<p class="muted">Nenhum lote em aberto. Abra uma fornada acima 👆</p>';
+  document.getElementById('lotesFeitos').innerHTML = feitos.length? feitos.map(l=>loteCard(l,true)).join('')
+    : '<p class="muted">Nenhum lote fechado ainda.</p>';
 }
 function renderMercados(){
   document.getElementById('mercTable').innerHTML=`<tr><th>Mercado</th><th></th></tr>`+
@@ -490,9 +564,46 @@ function renderMercados(){
       <td>${i===0?'<span class="muted">nº 1</span>':`<button class="del" onclick="delMercado('${m.id}')">🗑</button>`}</td>
     </tr>`).join('');
 }
-function renomearMercado(id,val){ const m=merc(id); if(m){ m.nome=val||m.nome; salvar(); renderEstoque(); } }
+function renomearMercado(id,val){ const m=merc(id); if(m){ m.nome=val||m.nome; salvar(); renderEstoque(); renderValidade(); } }
 function addMercado(){ db.mercados.push({id:uid(), nome:'Novo mercado'}); salvar(); renderEstoque(); }
-function delMercado(id){ if(!confirm('Remover mercado? Baixas antigas pra ele viram "(removido)".')) return; db.mercados=db.mercados.filter(m=>m.id!==id); salvar(); renderEstoque(); }
+function delMercado(id){ if(!confirm('Remover mercado? Baixas antigas pra ele viram "(removido)".')) return; db.mercados=db.mercados.filter(m=>m.id!==id); salvar(); renderEstoque(); renderValidade(); }
+
+/* ================= VALIDADE ================= */
+function setAviso(v){ db.avisoDias=Math.max(0, parseInt(v)||0); salvar(); renderValidade(); }
+function renderValidade(){
+  const av=document.getElementById('avisoDias'); if(av) av.value=db.avisoDias;
+  const itens=[];
+  db.lotes.forEach(l=>(l.partes||[]).forEach(pt=>{
+    if(!pt.validade) return;
+    const porMerc={};
+    (pt.baixas||[]).forEach(b=>{ if(b.dest!=='perda'&&b.dest!=='outros'){ porMerc[b.dest]=(porMerc[b.dest]||0)+b.qtd; } });
+    Object.keys(porMerc).forEach(mid=>{
+      const p=prod(pt.prodId)||{};
+      itens.push({lote:l.num, letra:letraProd(pt.prodId), nome:p.nome||'?', emoji:p.emoji||'🍪', merc:mid, qtd:porMerc[mid], validade:pt.validade, dias:diasAte(pt.validade)});
+    });
+  }));
+  itens.sort((a,b)=>(a.dias==null?9999:a.dias)-(b.dias==null?9999:b.dias));
+  const el=document.getElementById('validadeLista');
+  if(!itens.length){ el.innerHTML='<p class="muted">Nada pra acompanhar ainda. Quando você mandar lotes (com validade) pros mercados na aba 📦 Estoque, eles aparecem aqui ordenados por urgência.</p>'; return; }
+  const urg=itens.filter(i=>i.dias!=null && i.dias<=db.avisoDias).length;
+  const resumo = urg
+    ? `<div class="aviso" style="background:#fdecea;border-color:#e08a80;color:#a5352a">🔔 <b>${urg}</b> ${urg>1?'posições precisam':'posição precisa'} de atenção (vencido ou perto). Vá conferir e trocar.</div>`
+    : `<div class="aviso" style="background:#eafaf0;border-color:#8fd6ab;color:#1e7a45">✅ Tudo em dia — nada perto de vencer.</div>`;
+  el.innerHTML = resumo + itens.map(i=>{
+    let cls='v-ok', tag='faltam '+i.dias+'d';
+    if(i.dias==null){ tag='sem data'; }
+    else if(i.dias<0){ cls='v-venc'; tag='VENCIDO há '+(-i.dias)+'d'; }
+    else if(i.dias<=db.avisoDias){ cls='v-alerta'; }
+    const m=merc(i.merc);
+    return `<div class="v-item ${cls}">
+      <div class="v-merc">🏪 ${m?m.nome:'(removido)'}</div>
+      <div class="v-corpo">
+        <span>${i.emoji} <b>${i.nome}</b> · Lote ${i.lote}${i.letra} · <b>${i.qtd}</b> pacotes</span>
+        <span class="v-tag">${tag}<br><span class="muted">vence ${fmtData(i.validade)}</span></span>
+      </div>
+    </div>`;
+  }).join('');
+}
 
 /* ================= BACKUP ================= */
 function exportar(){
@@ -513,7 +624,7 @@ function importar(inp){
 }
 
 /* ================= RENDER ALL ================= */
-function renderAll(){ renderPainel(); renderCalc(); renderProdutos(); renderIngredientes(); renderEstoque(); }
+function renderAll(){ renderPainel(); renderCalc(); renderProdutos(); renderIngredientes(); renderEstoque(); renderValidade(); }
 renderAll();
 </script>
 </body>
