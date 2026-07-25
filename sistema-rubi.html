@@ -111,6 +111,15 @@
   .parte-top{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; }
   .parte-saldo{ font-size:13px; } .parte-saldo b{ color:var(--rubi); font-size:15px; }
   .sabor-done{ font-size:12.5px; color:var(--verde); font-weight:700; margin-top:6px; }
+  .mini-lbl{ font-size:10.5px; color:var(--cinza); font-weight:600; display:inline-flex; flex-direction:column; gap:2px; text-transform:uppercase; letter-spacing:.03em; }
+  .mini-lbl input{ width:auto; text-transform:none; font-weight:400; }
+  .check-lbl{ display:flex; align-items:center; gap:8px; margin-top:10px; font-weight:600; cursor:pointer; font-size:13.5px; }
+  .check-lbl input{ width:auto; }
+  .ic{ background:none; border:none; cursor:pointer; font-size:15px; padding:2px 4px; border-radius:6px; }
+  .ic:hover{ background:var(--creme2); }
+  .lote-obs{ font-size:12.5px; color:var(--marrom); background:var(--creme2); border-radius:6px; padding:5px 9px; margin:8px 0; }
+  .lote-badge.teste{ background:#efe6fb; color:#7a3fb0; font-weight:700; }
+  .lote.e-teste{ border-left-color:#a06bd0; }
   /* Validade */
   .v-item{ background:#fff; border:1px solid var(--linha); border-left:4px solid var(--cinza); border-radius:10px; padding:11px 13px; margin-bottom:9px; }
   .v-item.v-alerta{ border-left-color:#e0a020; background:#fffdf5; }
@@ -202,6 +211,8 @@
       <div id="abrirLoteForm"></div>
       <button class="btn" onclick="novoLote()">＋ Abrir lote</button>
     </div>
+
+    <div class="editor" id="loteEditor"></div>
 
     <h3 style="margin:22px 0 6px; color:var(--marrom)">📤 Lotes em distribuição</h3>
     <div id="lotesAtivos"></div>
@@ -466,15 +477,18 @@ function renderAbrirLote(){
   const el=document.getElementById('abrirLoteForm');
   if(!db.produtos.length){ el.innerHTML='<p class="muted">Cadastre um produto na aba 🍪 Produtos primeiro.</p>'; return; }
   const num=(db.loteSeq||0)+1;
-  el.innerHTML=`<div class="muted" style="margin-bottom:8px">Lote #${num} — preencha os sabores dessa fornada (deixe 0 no que não fez):</div>`+
+  el.innerHTML=`<div class="muted" style="margin-bottom:8px">Lote #${num} — quanto <b>rendeu</b> de cada sabor e a validade:</div>`+
     db.produtos.map(p=>`
     <div class="sabor-row">
       <span class="sabor-tag">${num}${p.letra}</span>
       <span class="sabor-nome">${p.emoji||'🍪'} ${p.nome}</span>
-      <input type="number" id="lq-${p.id}" min="0" value="0" title="quantos pacotes">
-      <input type="date" id="lv-${p.id}" title="validade">
+      <label class="mini-lbl">rendeu (pacotes)<input type="number" id="lq-${p.id}" min="0" value="0"></label>
+      <label class="mini-lbl">validade<input type="date" id="lv-${p.id}"></label>
     </div>`).join('')+
-    `<div class="muted" style="margin-top:8px">💡 O próximo sabor (letra <b>${proxLetra()}</b>) aparece aqui sozinho quando você cadastrar ele em 🍪 Produtos. A caixinha de data é a <b>validade</b>.</div>`;
+    `<div style="margin-top:10px"><label>📝 Observação / etiqueta do lote (opcional)</label>
+       <input type="text" id="loteObs" placeholder="ex: fornada nova, receita ajustada, evento..."></div>
+     <label class="check-lbl"><input type="checkbox" id="loteTeste"> 🧪 É só um <b>teste</b> (fica marcado e não entra no levantamento)</label>
+     <div class="muted" style="margin-top:8px">💡 O 3º sabor (letra <b>${proxLetra()}</b>) aparece aqui quando você cadastrar ele em 🍪 Produtos.</div>`;
 }
 function novoLote(){
   if(!db.produtos.length){ alert('Cadastre um produto primeiro (aba Produtos).'); return; }
@@ -483,9 +497,11 @@ function novoLote(){
     const q=parseInt(document.getElementById('lq-'+p.id).value)||0;
     if(q>0){ partes.push({prodId:p.id, produzido:q, validade:document.getElementById('lv-'+p.id).value||'', baixas:[]}); }
   });
-  if(!partes.length){ alert('Coloque a quantidade de pelo menos um sabor.'); return; }
+  if(!partes.length){ alert('Coloque quantos pacotes rendeu de pelo menos um sabor.'); return; }
+  const obs=(document.getElementById('loteObs').value||'').trim();
+  const teste=document.getElementById('loteTeste').checked;
   db.loteSeq=(db.loteSeq||0)+1;
-  db.lotes.push({id:uid(), num:db.loteSeq, data:new Date().toLocaleDateString('pt-BR'), partes});
+  db.lotes.push({id:uid(), num:db.loteSeq, data:new Date().toLocaleDateString('pt-BR'), obs, teste, partes});
   salvar(); renderEstoque(); renderPainel(); renderValidade();
 }
 function parteMapa(pt){
@@ -523,11 +539,18 @@ function parteBloco(l, pt){
 }
 function loteCard(l, fechado){
   const partes=(l.partes||[]).map(pt=>parteBloco(l,pt)).join('') || '<p class="muted">Lote sem sabores.</p>';
-  return `<div class="lote ${fechado?'fechado':''}">
+  const testeBadge = l.teste? ' <span class="lote-badge teste">🧪 TESTE</span>' : '';
+  const obs = l.obs? `<div class="lote-obs">📝 ${l.obs}</div>` : '';
+  return `<div class="lote ${fechado?'fechado':''} ${l.teste?'e-teste':''}">
     <div class="lote-top">
-      <span>📦 <b>Lote #${l.num}</b> <span class="muted">· ${l.data}</span></span>
-      ${fechado? '<span class="lote-badge done">✓ tudo distribuído</span>' : `<span class="lote-badge"><b>${loteSaldo(l)}</b> no total</span>`}
+      <span>📦 <b>Lote #${l.num}</b> <span class="muted">· ${l.data}</span>${testeBadge}</span>
+      <span style="display:flex; gap:6px; align-items:center;">
+        ${fechado? '<span class="lote-badge done">✓ distribuído</span>' : `<span class="lote-badge"><b>${loteSaldo(l)}</b> no total</span>`}
+        <button class="ic" onclick="editarLote('${l.id}')" title="Editar lote">✏️</button>
+        <button class="ic" onclick="excluirLote('${l.id}')" title="Excluir lote">🗑</button>
+      </span>
     </div>
+    ${obs}
     ${partes}
   </div>`;
 }
@@ -547,8 +570,52 @@ function darBaixa(loteId, prodId){
   (pt.baixas=pt.baixas||[]).push({dest, qtd:q, nota, data:new Date().toLocaleDateString('pt-BR')});
   salvar(); renderEstoque(); renderPainel(); renderValidade();
 }
+let editLote=null;
+function excluirLote(id){
+  const l=db.lotes.find(x=>x.id===id); if(!l) return;
+  if(!confirm('Excluir o Lote #'+l.num+'? Isso apaga o lote e todas as baixas dele.')) return;
+  db.lotes=db.lotes.filter(x=>x.id!==id);
+  if(editLote && editLote.id===id) editLote=null;
+  salvar(); renderEstoque(); renderPainel(); renderValidade();
+}
+function editarLote(id){ const l=db.lotes.find(x=>x.id===id); if(!l) return; editLote=JSON.parse(JSON.stringify(l)); renderEditorLote(); document.getElementById('loteEditor').scrollIntoView({behavior:'smooth',block:'center'}); }
+function cancelarLoteEdit(){ editLote=null; renderEditorLote(); }
+function editParte(idx,campo,val){ if(!editLote) return; if(campo==='produzido'){ editLote.partes[idx].produzido=Math.max(0,parseInt(val)||0); } else { editLote.partes[idx].validade=val; } }
+function salvarLoteEdit(){
+  if(!editLote) return;
+  for(const pt of editLote.partes){ const bx=parteBaixado(pt); if(pt.produzido<bx){ alert('O sabor '+editLote.num+letraProd(pt.prodId)+' já teve '+bx+' pacotes distribuídos — não dá pra colocar rendimento menor que isso.'); return; } }
+  editLote.obs=(document.getElementById('edObs').value||'').trim();
+  editLote.teste=document.getElementById('edTeste').checked;
+  const i=db.lotes.findIndex(x=>x.id===editLote.id);
+  if(i>=0) db.lotes[i]=editLote;
+  editLote=null; salvar(); renderEstoque(); renderPainel(); renderValidade();
+}
+function renderEditorLote(){
+  const e=document.getElementById('loteEditor');
+  if(!editLote){ e.classList.remove('on'); e.innerHTML=''; return; }
+  e.classList.add('on');
+  const linhas=editLote.partes.map((pt,idx)=>{
+    const p=prod(pt.prodId), bx=parteBaixado(pt);
+    return `<div class="sabor-row">
+      <span class="sabor-tag">${editLote.num}${letraProd(pt.prodId)}</span>
+      <span class="sabor-nome">${p?p.emoji:'❓'} ${p?p.nome:'(removido)'}</span>
+      <label class="mini-lbl">rendeu (pacotes)<input type="number" min="${bx}" value="${pt.produzido}" onchange="editParte(${idx},'produzido',this.value)"></label>
+      <label class="mini-lbl">validade<input type="date" value="${pt.validade||''}" onchange="editParte(${idx},'validade',this.value)"></label>
+      ${bx>0?`<span class="muted" style="font-size:11px; width:100%">já distribuído: ${bx} (não dá pra reduzir abaixo)</span>`:''}
+    </div>`;
+  }).join('');
+  e.innerHTML=`<h3 style="color:var(--rubi); margin-bottom:6px;">✏️ Editar Lote #${editLote.num}</h3>
+    ${linhas}
+    <div style="margin-top:10px"><label>📝 Observação / etiqueta</label><input type="text" id="edObs" value="${(editLote.obs||'').replace(/"/g,'&quot;')}"></div>
+    <label class="check-lbl"><input type="checkbox" id="edTeste" ${editLote.teste?'checked':''}> 🧪 É só um teste</label>
+    <div style="margin-top:12px; display:flex; gap:10px;">
+      <button class="btn" onclick="salvarLoteEdit()">💾 Salvar</button>
+      <button class="btn sec" onclick="cancelarLoteEdit()">Cancelar</button>
+    </div>`;
+}
 function renderEstoque(){
   renderAbrirLote();
+  renderEditorLote();
   renderMercados();
   const ativos=db.lotes.filter(l=>loteSaldo(l)>0).slice().reverse();
   const feitos=db.lotes.filter(l=>loteSaldo(l)<=0).slice().reverse();
