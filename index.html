@@ -87,6 +87,20 @@
   .editor{ background:#fff; border:2px dashed var(--rubi2); border-radius:12px; padding:18px; margin-top:16px; display:none;}
   .editor.on{ display:block; }
   .muted{ color:var(--cinza); font-size:13px; }
+  /* Lotes */
+  .lote{ background:#fff; border:1px solid var(--linha); border-left:4px solid var(--rubi); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .lote.fechado{ border-left-color:var(--verde); opacity:.85; }
+  .lote-top{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:14.5px; }
+  .lote-badge{ background:var(--creme2); padding:4px 11px; border-radius:20px; font-size:13px; white-space:nowrap; }
+  .lote-badge b{ color:var(--rubi); font-size:15px; }
+  .lote-badge.done{ background:rgba(46,139,87,.13); color:var(--verde); font-weight:700; }
+  .lote-mapa{ display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 4px; }
+  .dest-chip{ background:var(--creme2); border:1px solid var(--linha); border-radius:16px; padding:3px 10px; font-size:12.5px; }
+  .dest-chip b{ color:var(--marrom); }
+  .lote-nota{ font-size:12px; color:var(--cinza); margin:3px 0; padding-left:4px; }
+  .baixa-row{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
+  .baixa-row select{ flex:2; min-width:140px; } .baixa-row input{ flex:1; min-width:66px; max-width:100px; } .baixa-row button{ flex:none; margin-top:0; }
+  .nota-input{ margin-top:8px; }
   footer{ text-align:center; color:var(--cinza); font-size:12px; padding:20px; }
   @media(max-width:520px){ header h1{font-size:17px;} nav button{padding:9px 11px; font-size:13px;} }
 </style>
@@ -161,22 +175,30 @@
 
   <!-- ESTOQUE -->
   <section class="tab" id="estoque">
-    <h2>📦 Estoque</h2>
-    <div class="hint">Registre o que produziu e o que vendeu — o saldo de cada produto se atualiza.</div>
+    <h2>📦 Estoque por Lote</h2>
+    <div class="hint">Cada produção é um <b>lote</b>. Registre quantos pacotes renderam e vá dando baixa conforme distribui (mercado, perda ou amostra). Assim você sabe pra onde foi <b>cada pacote</b>.</div>
+
     <div class="painel-box">
+      <p style="font-weight:700; margin-bottom:8px; color:var(--rubi)">🥣 Registrar nova produção</p>
       <div class="row">
-        <div><label>Produto</label><select id="estProd"></select></div>
-        <div><label>Quantos pacotes?</label><input type="number" id="estQtd" min="1" value="10"></div>
+        <div><label>Produto / sabor</label><select id="loteProd"></select></div>
+        <div><label>Quantos pacotes renderam?</label><input type="number" id="loteQtd" min="1" value="25"></div>
       </div>
-      <div style="display:flex; gap:10px;">
-        <button class="btn" onclick="movEstoque('producao')">＋ Produzi (entra)</button>
-        <button class="btn sec" onclick="movEstoque('venda')">− Vendi (sai)</button>
-      </div>
+      <button class="btn" onclick="novoLote()">＋ Abrir lote</button>
     </div>
-    <h3 style="margin:20px 0 6px; color:var(--marrom)">Saldo atual</h3>
-    <div class="cards" id="estoqueCards"></div>
-    <h3 style="margin:22px 0 6px; color:var(--marrom)">Últimas movimentações</h3>
-    <table id="movTable"></table>
+
+    <h3 style="margin:22px 0 6px; color:var(--marrom)">📤 Lotes em distribuição</h3>
+    <div id="lotesAtivos"></div>
+
+    <h3 style="margin:24px 0 6px; color:var(--marrom)">✓ Lotes já distribuídos</h3>
+    <div id="lotesFeitos"></div>
+
+    <div class="painel-box" style="margin-top:24px">
+      <p style="font-weight:700; margin-bottom:2px;">🏪 Meus mercados</p>
+      <div class="muted" style="margin-bottom:8px">Mercado 1 = Duda's (o primeiro). Renomeie os outros quando começar a fornecer.</div>
+      <table id="mercTable"></table>
+      <button class="btn sec small" style="margin-top:10px" onclick="addMercado()">＋ Adicionar mercado</button>
+    </div>
   </section>
 </main>
 
@@ -189,8 +211,14 @@ let db=carregar();
 
 function carregar(){
   const raw=localStorage.getItem(KEY);
-  if(raw){ try{ return JSON.parse(raw); }catch(e){} }
-  return seed();
+  let d=null;
+  if(raw){ try{ d=JSON.parse(raw); }catch(e){} }
+  if(!d) d=seed();
+  // migração: garante estrutura de mercados/lotes
+  if(!d.mercados) d.mercados=[{id:'m1',nome:"Mercado Duda's"},{id:'m2',nome:'Mercado 2'},{id:'m3',nome:'Mercado 3'}];
+  if(!d.lotes) d.lotes=[];
+  if(d.loteSeq==null) d.loteSeq=0;
+  return d;
 }
 function salvar(){ localStorage.setItem(KEY, JSON.stringify(db)); }
 
@@ -210,7 +238,12 @@ function seed(){
     {id:'bgoia', nome:'Biscoito Goiabada', emoji:'🍪', rendimento:2.8, custoExtra:0.45, precoVenda:5.50,
       itens:[{ing:'far',qtd:120},{ing:'lei',qtd:54},{ing:'mar',qtd:50},{ing:'acu',qtd:36},{ing:'goi',qtd:40}]},
   ];
-  return { ingredientes:ing, produtos:prod, estoque:{}, movs:[] };
+  const mercados=[
+    {id:'m1', nome:"Mercado Duda's"},
+    {id:'m2', nome:'Mercado 2'},
+    {id:'m3', nome:'Mercado 3'},
+  ];
+  return { ingredientes:ing, produtos:prod, mercados, lotes:[], loteSeq:0 };
 }
 
 /* ================= HELPERS ================= */
@@ -231,6 +264,11 @@ function custoIngrUnid(p){ return custoFornada(p)/(p.rendimento||1); }
 function custoTotalUnid(p){ return custoIngrUnid(p)+(p.custoExtra||0); }
 function margemUnid(p){ return (p.precoVenda||0)-custoTotalUnid(p); }
 function margemPct(p){ const pv=p.precoVenda||0; return pv? (margemUnid(p)/pv*100):0; }
+function merc(id){ return db.mercados.find(m=>m.id===id); }
+function loteBaixado(l){ return (l.baixas||[]).reduce((s,b)=>s+b.qtd,0); }
+function loteSaldo(l){ return l.produzido - loteBaixado(l); }
+function estoqueProduto(pid){ return db.lotes.filter(l=>l.prodId===pid).reduce((s,l)=>s+loteSaldo(l),0); }
+function destinoNome(d){ if(d==='perda') return '⚠️ Perda'; if(d==='outros') return '🎁 Outros'; const m=merc(d); return m? '🏪 '+m.nome : '🏪 (removido)'; }
 
 /* ================= NAVEGAÇÃO ================= */
 function showTab(id,btn){
@@ -246,7 +284,7 @@ function renderPainel(){
   const el=document.getElementById('painelCards');
   if(!db.produtos.length){ el.innerHTML='<p class="muted">Nenhum produto ainda. Vá em <b>Produtos</b> e cadastre.</p>'; return; }
   el.innerHTML=db.produtos.map(p=>{
-    const cu=custoTotalUnid(p), m=margemUnid(p), saldo=db.estoque[p.id]||0;
+    const cu=custoTotalUnid(p), m=margemUnid(p), saldo=estoqueProduto(p.id);
     const cls=m>=0?'verde':'vermelho';
     return `<div class="card">
       <div class="emoji">${p.emoji||'🍪'}</div>
@@ -359,7 +397,7 @@ function salvarProduto(){
   salvar(); editando=null; document.getElementById('prodEditor').classList.remove('on'); renderAll();
 }
 function cancelarProduto(){ editando=null; document.getElementById('prodEditor').classList.remove('on'); }
-function excluirProduto(id){ if(!confirm('Excluir este produto?')) return; db.produtos=db.produtos.filter(p=>p.id!==id); delete db.estoque[id]; salvar(); renderAll(); }
+function excluirProduto(id){ if(!confirm('Excluir este produto? (os lotes dele também somem)')) return; db.produtos=db.produtos.filter(p=>p.id!==id); db.lotes=db.lotes.filter(l=>l.prodId!==id); salvar(); renderAll(); }
 
 /* ================= INGREDIENTES ================= */
 function renderIngredientes(){
@@ -383,31 +421,78 @@ function delIngr(id){ if(!confirm('Excluir ingrediente?'))return; db.ingrediente
 
 /* ================= ESTOQUE ================= */
 function renderEstoque(){
-  fillSelect(document.getElementById('estProd'));
-  const el=document.getElementById('estoqueCards');
-  el.innerHTML=db.produtos.map(p=>{
-    const s=db.estoque[p.id]||0;
-    return `<div class="card"><div class="emoji">${p.emoji||'🍪'}</div><h3>${p.nome}</h3>
-      <div class="big" style="color:var(--rubi)">${s} <span style="font-size:14px">pacotes</span></div>
-      <div class="linha" style="border:none"><span>Valor de venda</span><b>${brl(s*(p.precoVenda||0))}</b></div></div>`;
-  }).join('') || '<p class="muted">Sem produtos.</p>';
-  const mt=document.getElementById('movTable');
-  const últimas=db.movs.slice(-12).reverse();
-  mt.innerHTML=`<tr><th>Data</th><th>Produto</th><th>Tipo</th><th class="tar">Qtd</th></tr>`+
-    (últimas.map(m=>{ const p=prod(m.prod);
-      return `<tr><td>${m.data}</td><td>${p?p.nome:'?'}</td><td>${m.tipo==='producao'?'🟢 Produção':'🔴 Venda'}</td><td class="tar">${m.tipo==='producao'?'+':'−'}${m.qtd}</td></tr>`;
-    }).join('') || '<tr><td colspan="4" class="muted">Nada registrado ainda.</td></tr>');
+  fillSelect(document.getElementById('loteProd'));
+  renderMercados();
+  const ativos=db.lotes.filter(l=>loteSaldo(l)>0).slice().reverse();
+  const feitos=db.lotes.filter(l=>loteSaldo(l)<=0).slice().reverse();
+  document.getElementById('lotesAtivos').innerHTML = ativos.length? ativos.map(l=>loteCard(l,false)).join('')
+    : '<p class="muted">Nenhum lote em aberto. Registre uma produção acima 👆</p>';
+  document.getElementById('lotesFeitos').innerHTML = feitos.length? feitos.map(l=>loteCard(l,true)).join('')
+    : '<p class="muted">Nenhum lote fechado ainda.</p>';
 }
-function movEstoque(tipo){
-  const id=document.getElementById('estProd').value;
-  const q=Math.max(1, parseInt(document.getElementById('estQtd').value)||1);
-  if(!id) return;
-  const atual=db.estoque[id]||0;
-  if(tipo==='venda' && q>atual){ if(!confirm('Você só tem '+atual+' em estoque. Registrar venda mesmo assim?')) return; }
-  db.estoque[id]= atual + (tipo==='producao'? q : -q);
-  db.movs.push({data:new Date().toLocaleDateString('pt-BR'), prod:id, tipo, qtd:q});
+function loteMapa(l){
+  const g={}; (l.baixas||[]).forEach(b=>{ g[b.dest]=(g[b.dest]||0)+b.qtd; });
+  const keys=Object.keys(g);
+  if(!keys.length) return '<span class="muted">nada distribuído ainda</span>';
+  return keys.map(d=>`<span class="dest-chip">${destinoNome(d)}: <b>${g[d]}</b></span>`).join('');
+}
+function loteCard(l, fechado){
+  const p=prod(l.prodId);
+  const nome=p?p.nome:'(produto removido)', emoji=p?(p.emoji||'🍪'):'❓';
+  const saldo=loteSaldo(l);
+  const notas=(l.baixas||[]).filter(b=>b.nota).map(b=>`<div class="lote-nota">• ${destinoNome(b.dest)} (${b.qtd}): <i>${b.nota}</i></div>`).join('');
+  const destOpts=db.mercados.map(m=>`<option value="${m.id}">🏪 ${m.nome}</option>`).join('')
+    +`<option value="perda">⚠️ Perda</option><option value="outros">🎁 Outros</option>`;
+  const form = fechado? '' : `
+      <div class="baixa-row">
+        <select id="dest-${l.id}" onchange="toggleNota('${l.id}')">${destOpts}</select>
+        <input type="number" id="bq-${l.id}" min="1" max="${saldo}" value="${saldo}">
+        <button class="btn small" onclick="darBaixa('${l.id}')">Dar baixa</button>
+      </div>
+      <input type="text" id="nota-${l.id}" class="nota-input" placeholder="anotação (motivo da perda / pra quem foi)" style="display:none">`;
+  return `<div class="lote ${fechado?'fechado':''}">
+    <div class="lote-top">
+      <span>${emoji} <b>${nome}</b> · Lote #${l.num} <span class="muted">· ${l.data}</span></span>
+      ${fechado? '<span class="lote-badge done">✓ distribuído</span>'
+               : `<span class="lote-badge"><b>${saldo}</b> de ${l.produzido} restam</span>`}
+    </div>
+    <div class="lote-mapa">${loteMapa(l)}</div>
+    ${notas}
+    ${form}
+  </div>`;
+}
+function toggleNota(id){
+  const d=document.getElementById('dest-'+id).value;
+  document.getElementById('nota-'+id).style.display=(d==='perda'||d==='outros')?'block':'none';
+}
+function novoLote(){
+  const pid=document.getElementById('loteProd').value;
+  const q=Math.max(1, parseInt(document.getElementById('loteQtd').value)||1);
+  if(!pid){ alert('Cadastre um produto primeiro (aba Produtos).'); return; }
+  db.loteSeq=(db.loteSeq||0)+1;
+  db.lotes.push({id:uid(), num:db.loteSeq, prodId:pid, produzido:q, data:new Date().toLocaleDateString('pt-BR'), baixas:[]});
   salvar(); renderEstoque(); renderPainel();
 }
+function darBaixa(id){
+  const l=db.lotes.find(x=>x.id===id); if(!l) return;
+  const dest=document.getElementById('dest-'+id).value;
+  const q=Math.max(1, parseInt(document.getElementById('bq-'+id).value)||1);
+  const saldo=loteSaldo(l);
+  if(q>saldo){ alert('Esse lote só tem '+saldo+' pacotes restando.'); return; }
+  const nota=(document.getElementById('nota-'+id).value||'').trim();
+  (l.baixas=l.baixas||[]).push({dest, qtd:q, nota, data:new Date().toLocaleDateString('pt-BR')});
+  salvar(); renderEstoque(); renderPainel();
+}
+function renderMercados(){
+  document.getElementById('mercTable').innerHTML=`<tr><th>Mercado</th><th></th></tr>`+
+    db.mercados.map((m,i)=>`<tr>
+      <td><input value="${m.nome}" onchange="renomearMercado('${m.id}',this.value)"></td>
+      <td>${i===0?'<span class="muted">nº 1</span>':`<button class="del" onclick="delMercado('${m.id}')">🗑</button>`}</td>
+    </tr>`).join('');
+}
+function renomearMercado(id,val){ const m=merc(id); if(m){ m.nome=val||m.nome; salvar(); renderEstoque(); } }
+function addMercado(){ db.mercados.push({id:uid(), nome:'Novo mercado'}); salvar(); renderEstoque(); }
+function delMercado(id){ if(!confirm('Remover mercado? Baixas antigas pra ele viram "(removido)".')) return; db.mercados=db.mercados.filter(m=>m.id!==id); salvar(); renderEstoque(); }
 
 /* ================= BACKUP ================= */
 function exportar(){
@@ -417,7 +502,13 @@ function exportar(){
 }
 function importar(inp){
   const f=inp.files[0]; if(!f)return; const r=new FileReader();
-  r.onload=()=>{ try{ db=JSON.parse(r.result); salvar(); renderAll(); alert('Backup restaurado! ✅'); }catch(e){ alert('Arquivo inválido.'); } };
+  r.onload=()=>{ try{
+    const d=JSON.parse(r.result);
+    if(!d.ingredientes||!d.produtos) throw 0;
+    if(!d.mercados) d.mercados=[{id:'m1',nome:"Mercado Duda's"},{id:'m2',nome:'Mercado 2'},{id:'m3',nome:'Mercado 3'}];
+    if(!d.lotes) d.lotes=[]; if(d.loteSeq==null) d.loteSeq=0;
+    db=d; salvar(); renderAll(); alert('Backup restaurado! ✅');
+  }catch(e){ alert('Arquivo inválido.'); } };
   r.readAsText(f);
 }
 
